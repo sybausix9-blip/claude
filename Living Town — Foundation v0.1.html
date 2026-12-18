@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Living Town — Foundation v0.1</title>
+<meta name="claude:search" content="Living Town foundation: a first-person 3D European-style town with a small business office. Walk around, drive nothing yet, watch three AI employees work at desks, eat and rest on a schedule, use the office computer to queue tasks, and talk to the employees with a local 3B language model (WebLLM). Keywords: life simulation, business management, open town, WebLLM, HIVE.">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}</script>
+<style>
+:root{--text:#eef1f7;--muted:#9aa6bd;--line:rgba(255,255,255,.14);--accent:#5b8cff;--ok:#38c172;--warn:#f5b544;--err:#f05260;--panel:rgba(14,18,27,.94)}
+*{box-sizing:border-box;margin:0;padding:0}
+[hidden]{display:none!important}
+html,body{height:100%;overflow:hidden;background:#000;color:var(--text);font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+#world{position:fixed;inset:0;width:100%;height:100%;display:block}
+button,select,textarea,label{font:inherit;color:var(--text)}
+button,select,textarea{background:#1c2332;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:40px}
+button{cursor:pointer;font-weight:600}
+button:hover:not(:disabled){border-color:rgba(255,255,255,.3)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--accent);border-color:transparent;color:#fff}
+button.small{min-height:32px;padding:4px 10px;font-size:12px}
+button[aria-pressed="true"]{background:var(--accent);border-color:transparent;color:#fff}
+select,textarea{user-select:text;-webkit-user-select:text;width:100%}
+textarea{resize:none}
+select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.top{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:8px 10px;background:linear-gradient(rgba(6,8,12,.85),rgba(6,8,12,0))}
+.brand{font-weight:800;letter-spacing:1.5px;font-size:13px;margin-right:4px}
+.chip{background:rgba(6,8,12,.6);border:1px solid var(--line);border-radius:99px;padding:6px 11px;font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}
+.speed{display:flex;gap:4px}
+.speed button{min-height:30px;padding:4px 9px;font-size:12px;border-radius:99px}
+#aiBtn{font-size:12px;min-height:32px;padding:5px 11px}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--muted);margin-right:6px}
+.ai-ok .dot{background:var(--ok)}.ai-err .dot{background:var(--err)}.ai-load .dot{background:var(--warn)}
+.spacer{flex:1}
+#hint{position:fixed;left:50%;top:62px;transform:translateX(-50%);z-index:15;max-width:min(92vw,520px);font-size:12px;color:var(--text);background:rgba(6,8,12,.7);border:1px solid var(--line);border-radius:12px;padding:8px 12px;text-align:center;line-height:1.45;pointer-events:none}
+#crosshair{position:fixed;left:50%;top:50%;width:6px;height:6px;margin:-3px 0 0 -3px;border-radius:50%;background:rgba(255,255,255,.7);box-shadow:0 0 0 1px rgba(0,0,0,.4);pointer-events:none;z-index:5}
+#prompt{position:fixed;left:50%;bottom:150px;transform:translateX(-50%);z-index:18;background:rgba(6,8,12,.8);border:1px solid var(--line);border-radius:99px;padding:9px 16px;font-size:14px;font-weight:600;white-space:nowrap;cursor:pointer}
+#prompt kbd{display:inline-block;min-width:22px;text-align:center;background:#fff;color:#111;border-radius:6px;padding:0 6px;margin-right:6px;font-weight:800}
+#overlay{position:fixed;inset:0;pointer-events:none;z-index:8;overflow:hidden}
+.tag{position:absolute;transform:translate(-50%,-100%);font-size:11px;font-weight:700;background:rgba(6,8,12,.7);padding:2px 7px;border-radius:6px;white-space:nowrap}
+.bubble{position:absolute;transform:translate(-50%,-100%);max-width:230px;background:#fff;color:#111;border-radius:12px;padding:7px 10px;font-size:12.5px;line-height:1.35;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+#joyBase{position:fixed;width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.08);border:2px solid rgba(255,255,255,.25);z-index:12;pointer-events:none}
+#joyKnob{position:absolute;left:37px;top:37px;width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.35)}
+#touchE{position:fixed;right:22px;bottom:150px;width:64px;height:64px;border-radius:50%;z-index:18;font-size:18px;background:var(--accent);color:#fff;border:none}
+.panel{position:fixed;z-index:40;background:var(--panel);border:1px solid var(--line);color:var(--text);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.sheet{left:0;right:0;bottom:0;max-height:58vh;border-radius:16px 16px 0 0;display:flex;flex-direction:column;padding:12px 14px 14px;gap:8px;max-width:760px;margin:0 auto}
+.window{left:50%;top:50%;transform:translate(-50%,-50%);width:min(94vw,760px);max-height:86vh;border-radius:16px;display:flex;flex-direction:column;padding:14px;gap:10px;overflow:hidden}
+.panel header{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.sub{font-size:12px;color:var(--muted);margin-top:2px}
+.log{flex:1;min-height:90px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:13.5px;line-height:1.45;padding:4px 2px}
+.log p{white-space:pre-wrap;overflow-wrap:anywhere}
+.log b{color:var(--muted);font-weight:700}
+.composer{display:flex;gap:8px;align-items:flex-end}
+.composer textarea{flex:1;font-size:15px;min-height:44px;max-height:110px}
+.note{font-size:12px;color:var(--muted)}
+.win-body{display:grid;grid-template-columns:1.1fr 1fr;gap:14px;overflow-y:auto;min-height:0}
+.win-body h3{font-size:11px;letter-spacing:1px;text-transform:uppercase;color:var(--muted);margin:4px 0 8px}
+.col{display:flex;flex-direction:column;gap:8px;min-width:0}
+.col label{display:flex;flex-direction:column;gap:5px;font-size:12px;color:var(--muted)}
+.row-card{border:1px solid var(--line);border-radius:12px;padding:9px 10px;display:flex;flex-direction:column;gap:5px;background:rgba(255,255,255,.03)}
+.row-card .top-line{display:flex;justify-content:space-between;gap:8px;font-size:13px}
+.row-card .top-line span{color:var(--muted);font-size:12px;text-align:right}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok)}
+.bar.energy i{background:var(--accent)}
+.task{font-size:12.5px;color:var(--text-2,#c8d1e3);border-left:3px solid var(--line);padding:4px 0 4px 9px;line-height:1.4}
+.task.done{border-color:var(--ok)}.task.active{border-color:var(--accent)}.task.queued{border-color:var(--warn)}
+.toasts{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;display:flex;flex-direction:column;gap:6px;width:min(92vw,440px);pointer-events:none}
+.toast{background:#1c2332;border:1px solid var(--line);border-radius:12px;padding:9px 12px;font-size:13px;line-height:1.4;box-shadow:0 6px 18px rgba(0,0,0,.35)}
+.toast.err{border-color:rgba(240,82,96,.6)}
+@media (max-width:700px){.win-body{grid-template-columns:1fr}.top{padding:6px 8px}.brand{width:100%}.chip{font-size:11px}}
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="3D view of the town"></canvas>
+
+<div class="top">
+  <div class="brand">LIVING TOWN <span style="color:var(--warn);font-size:10px">v0.1</span></div>
+  <div class="chip" id="clock">--:--</div>
+  <div class="chip" id="dayChip">Day 1</div>
+  <div class="speed" id="speed" role="group" aria-label="Simulation speed">
+    <button data-speed="0" aria-pressed="false">Pause</button>
+    <button data-speed="1" aria-pressed="true">1×</button>
+    <button data-speed="3" aria-pressed="false">3×</button>
+    <button data-speed="10" aria-pressed="false">10×</button>
+  </div>
+  <div class="spacer"></div>
+  <div class="chip" id="stats">Tasks done 0</div>
+  <button id="aiBtn">Load local AI (about 2 GB, once)</button>
+  <div class="chip" id="aiStatus"><span class="dot"></span><span id="aiText">Local AI not loaded</span></div>
+</div>
+
+<div id="hint">Drag to look · WASD / arrows to walk · walk up to an employee or computer and press <b>E</b> (or tap the E button). On a phone: left thumb moves, right thumb looks.</div>
+<div id="crosshair"></div>
+<div id="prompt" hidden></div>
+<button id="touchE" hidden aria-label="Interact">E</button>
+<div id="joyBase" hidden><div id="joyKnob"></div></div>
+<div id="overlay"></div>
+
+<section id="dialogue" class="panel sheet" hidden aria-label="Conversation">
+  <header>
+    <div><b id="dlgName"></b><div class="sub" id="dlgState"></div></div>
+    <button id="dlgClose" class="small">Close</button>
+  </header>
+  <div class="log" id="dlgLog" aria-live="polite"></div>
+  <div class="composer">
+    <textarea id="chatInput" rows="2" placeholder="Say something to them…" aria-label="Your message"></textarea>
+    <button id="sendBtn" class="primary">Send</button>
+  </div>
+  <div class="note" id="dlgNote">Replies come from the local model. Nothing is sent to any server.</div>
+</section>
+
+<section id="desktop" class="panel window" hidden aria-label="Office computer">
+  <header>
+    <b>Office desktop</b>
+    <button id="dtClose" class="small">Close</button>
+  </header>
+  <div class="win-body">
+    <div class="col">
+      <h3>Crew right now</h3>
+      <div id="dtCrew" class="col"></div>
+    </div>
+    <div class="col">
+      <h3>Assign a task</h3>
+      <label>Worker <select id="taskWorker"></select></label>
+      <label>Task <select id="taskType"></select></label>
+      <button id="assignBtn" class="primary">Queue task</button>
+      <h3>Queue and history</h3>
+      <div id="dtTasks" class="col"></div>
+    </div>
+  </div>
+</section>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+
+<script type="module">
+import * as THREE from 'three';
+import { CreateMLCEngine } from 'https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.85/+esm';
+
+/* ============================================================
+   CONSTANTS, CONFIG, HELPERS
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const pad = (n) => String(n).padStart(2, '0');
+const MODEL_ID = 'Llama-3.2-3B-Instruct-q4f16_1-MLC'; // same model HIVE v7 uses
+const SAVE_KEY = 'living-town-foundation-v1';
+const DAY = 1440;            // game minutes per day
+const OPEN = 9, CLOSE = 18;  // office hours
+const WALK = 1.4;            // metres per real second at 1×
+const OFFICE = { minX: -7, maxX: 7, minZ: -14, maxZ: -2 };
+const EAT_SEAT = [-4.8, -4.4], EAT_YAW = Math.PI;
+const SOFA_SEAT = [5.6, -11.8], SOFA_YAW = 0;
+const TOWN_SPOTS = [[-10, 2], [-4, 7], [6, 7], [12, 2], [-18, 6], [8, 0.5], [-6, -0.5], [16, 6]];
+const TASK_TYPES = [
+  { id: 'welcome', name: 'Draft a welcome email for a new client', min: 30 },
+  { id: 'invoices', name: "Reconcile last week's invoices", min: 60 },
+  { id: 'prices', name: 'Compare prices with nearby cafés', min: 45 },
+  { id: 'menu', name: 'Rewrite the menu descriptions', min: 40 }
+];
+
+// The three original HIVE v7 personas (defaultCrew in HIVE). Personal-life seeds
+// ("likes") are starting points so they can develop their own lives over time.
+const CREW = [
+  { id: 'analyst', name: 'Analyst', role: 'Analyst — logical problem solver', color: 0x5b8cff, hair: 0x2a2f3a, seat: [-4, -9.6],
+    prompt: 'Bring structured reasoning and trade-offs when a question or problem calls for it. For greetings, small talk and simple questions, answer directly and briefly.',
+    likes: 'puzzles, the river walk, and keeping a tidy ledger' },
+  { id: 'critic', name: 'Critic', role: 'Critic — skeptical reviewer', color: 0xf59e0b, hair: 0x5a3b22, seat: [0, -9.6],
+    prompt: 'Weigh ideas honestly. Agree when an idea is sound, raise a concern only when there is a real reason, and offer a constructive alternative.',
+    likes: 'old film debates, strong coffee, and honest feedback' },
+  { id: 'builder', name: 'Builder', role: 'Builder — practical implementer', color: 0x38c172, hair: 0x1d1a16, seat: [4, -9.6],
+    prompt: 'Focus on concrete implementation steps when the conversation is about building something. Do not turn ordinary conversation into a development project.',
+    likes: 'fixing bikes, weekend hikes, and small tinkering projects' }
+];
+
+/* ============================================================
+   RENDERER, SCENE, LIGHTS
+   ============================================================ */
+const renderer = new THREE.WebGLRenderer({ canvas: $('world'), antialias: true });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5));   // keep phone GPUs happy
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+const scene = new THREE.Scene();
+scene.fog = new THREE.Fog(0x9fd0ff, 70, 190);
+const camera = new THREE.PerspectiveCamera(68, 1, 0.08, 320);
+const hemi = new THREE.HemisphereLight(0xdde8ff, 0x3a4a2a, 0.6);
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.2);
+sun.castShadow = true;
+sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 220 });
+scene.add(hemi, sun, sun.target);
+const officeLight = new THREE.PointLight(0xffd9a0, 0, 16, 2);
+officeLight.position.set(0, 3.6, -8);
+scene.add(officeLight);
+
+const mats = new Map();
+function mat(color) {
+  if (!mats.has(color)) mats.set(color, new THREE.MeshStandardMaterial({ color, roughness: 0.85 }));
+  return mats.get(color);
+}
+function part(w, h, d, color) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(color));
+  m.castShadow = true; m.receiveShadow = true;
+  return m;
+}
+// block(): a box whose base sits at height y
+function block(w, h, d, x, y, z, color, parent = scene) {
+  const m = part(w, h, d, color);
+  m.position.set(x, y + h / 2, z);
+  parent.add(m);
+  return m;
+}
+const colliders = [];
+function solid(minX, maxX, minZ, maxZ) { colliders.push({ minX, maxX, minZ, maxZ }); }
+
+/* ============================================================
+   WORLD
+   ============================================================ */
+block(400, 0.05, 400, 0, -0.05, 0, 0x6f9a58);                  // grass
+block(400, 0.02, 11, 0, 0, 15.5, 0x3b3f47);                    // main road (z 10..21)
+for (let x = -190; x < 190; x += 6) block(2.4, 0.03, 0.25, x, 0, 15.5, 0xe9e4cf); // lane dashes
+block(44, 0.08, 11, 0, 0, 3.5, 0xd8cfc0);                      // plaza in front of the office
+
+// Office building (interior + roof hidden when the player is inside)
+const office = new THREE.Group();
+scene.add(office);
+block(14.4, 0.08, 12.4, 0, 0, -8, 0xc9b68f, office);           // interior floor
+block(14.8, 4.4, 0.4, 0, 0, -14.1, 0xefe5d0, office);          // back wall
+block(0.4, 4.4, 12.4, -7.2, 0, -8, 0xefe5d0, office);          // west wall
+block(0.4, 4.4, 12.4, 7.2, 0, -8, 0xefe5d0, office);           // east wall
+block(6, 4.4, 0.4, -4.2, 0, -2.1, 0xefe5d0, office);           // front wall, left of door
+block(6, 4.4, 0.4, 4.2, 0, -2.1, 0xefe5d0, office);            // front wall, right of door
+block(2.4, 1.1, 0.4, 0, 3.3, -2.1, 0xefe5d0, office);          // lintel above the door
+block(1.4, 1.5, 0.06, -4.2, 1.2, -1.88, 0x9ac7e8, office);     // windows
+block(1.4, 1.5, 0.06, 4.2, 1.2, -1.88, 0x9ac7e8, office);
+const roof = block(15, 0.4, 13, 0, 4.4, -8, 0x8a4b3c, scene);
+solid(-7.4, 7.4, -14.3, -13.9);
+solid(-7.4, -7.0, -14.2, -1.8);
+solid(7.0, 7.4, -14.2, -1.8);
+solid(-7.2, -1.2, -2.3, -1.9);
+solid(1.2, 7.2, -2.3, -1.9);
+
+// Office furniture: three crew desks + the owner's desk
+const computers = [];
+for (const c of CREW) {
+  const x = c.seat[0];
+  block(2.2, 0.72, 1.0, x, 0, -11.0, 0x8a6a48, office);
+  block(2.4, 0.06, 1.1, x, 0.72, -11.0, 0xb89a6e, office);
+  block(0.7, 0.42, 0.05, x, 0.78, -11.45, 0x20242c, office);
+  block(0.6, 0.34, 0.02, x, 0.82, -11.41, 0x3ea6ff, office);
+  block(0.55, 0.45, 0.55, x, 0, -9.6, 0x3d4656, office);       // chair
+  solid(x - 1.2, x + 1.2, -11.6, -10.4);
+  computers.push({ x, z: -10.7, label: `${c.name}'s desk computer`, owner: true });
+}
+block(2.0, 0.72, 1.0, -5.8, 0, -12.4, 0x8a6a48, office);       // owner's desk
+block(2.2, 0.06, 1.1, -5.8, 0.72, -12.4, 0xb89a6e, office);
+block(0.7, 0.42, 0.05, -5.8, 0.78, -12.85, 0x20242c, office);
+block(0.6, 0.34, 0.02, -5.8, 0.82, -12.81, 0x3ea6ff, office);
+solid(-6.9, -4.7, -12.9, -11.9);
+computers.push({ x: -5.8, z: -11.0, label: 'your computer', owner: false });
+block(1.6, 0.72, 1.1, -4.8, 0, -5.5, 0x8a6a48, office);        // break table
+solid(-5.6, -4.0, -6.1, -4.9);
+block(0.55, 0.45, 0.55, -4.8, 0, -4.4, 0x3d4656, office);     // break seat
+block(2.4, 0.45, 0.9, 5.6, 0, -12.6, 0x7a4f6b, office);       // sofa
+block(2.4, 0.5, 0.25, 5.6, 0.45, -13.0, 0x7a4f6b, office);
+solid(4.4, 6.8, -13.1, -12.2);
+block(1.2, 1.4, 0.7, 6.4, 0, -5.4, 0x3b3f47, office);         // coffee machine
+block(2.6, 0.95, 0.7, 6.4, 0, -6.4, 0xe7dccb, office);        // counter
+solid(5.1, 7.7, -6.8, -5.1);
+block(0.5, 0.5, 0.5, -6.4, 0, -3.2, 0x6b4a2a, office);        // plant pot
+const plantTop = block(0.8, 0.8, 0.8, -6.4, 0.5, -3.2, 0x3f7a3a, office);
+
+// Surrounding town
+block(10, 5.5, 7, -19, 0, -9, 0xe9c9a0);                       // café
+block(1.2, 0.3, 1.2, -19, 3.4, -5.4, 0x8a4b3c);
+solid(-24, -14, -12.5, -5.5);
+block(9, 6.2, 7, 18.5, 0, -9, 0xb8d0c8);                       // shop
+solid(14, 23, -12.5, -5.5);
+const houseSpecs = [[-40, 0xf1d9b5, 9], [-26, 0xd8e4f0, 10], [-12, 0xf3c9c0, 8.5], [2, 0xe6e0c6, 10.5], [16, 0xcfe3cf, 9], [30, 0xf0d6e6, 9.5], [44, 0xdfe6f2, 8.5]];
+for (const [x, color, h] of houseSpecs) {
+  block(10, h, 8, x, 0, 27, color);
+  block(10.6, 0.5, 8.6, x, h, 27, 0x7a4b3a);                  // roof slab
+  solid(x - 5, x + 5, 23, 31);
+}
+// fountain in the park
+const fountainBase = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.2, 0.8, 24), mat(0xc9c2b4));
+fountainBase.position.set(-22, 0.4, 4); fountainBase.receiveShadow = true; scene.add(fountainBase);
+const water = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.4, 0.05, 24), mat(0x5fa8d8));
+water.position.set(-22, 0.82, 4); scene.add(water);
+solid(-25.3, -18.7, 0.7, 7.3);
+block(44, 0.02, 14, -30, 0, 8, 0x5f8f4e);                    // park lawn
+
+// Trees (deterministic placement so the town looks the same every visit)
+let seed = 7;
+const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+const treeGeo = new THREE.ConeGeometry(1.6, 3.6, 8);
+const trunkGeo = new THREE.CylinderGeometry(0.22, 0.28, 1.2, 6);
+for (let i = 0; i < 46; i++) {
+  const x = -60 + rnd() * 120, z = rnd() < 0.5 ? 9.5 + rnd() * 3 : 22 + rnd() * 3;
+  if (x > -26 && x < -14 && z < 9) continue;
+  const tree = new THREE.Group();
+  const trunk = new THREE.Mesh(trunkGeo, mat(0x6b4a2a)); trunk.position.y = 0.6; trunk.castShadow = true;
+  const top = new THREE.Mesh(treeGeo, mat(0x3f7a3a)); top.position.y = 2.9; top.castShadow = true;
+  tree.add(trunk, top); tree.position.set(x, 0, z); scene.add(tree);
+}
+// Lamp posts along the plaza edge
+for (let x = -16; x <= 16; x += 8) {
+  block(0.12, 3.2, 0.12, x, 0, 9.6, 0x2b2f38);
+  block(0.35, 0.18, 0.35, x, 3.2, 9.6, 0xffe9b0);
+}
+
+/* ============================================================
+   CHARACTERS
+   ============================================================ */
+function makeHuman(shirt, hairColor) {
+  const root = new THREE.Group();
+  const body = new THREE.Group(); root.add(body);
+  const legL = new THREE.Group(), legR = new THREE.Group();
+  legL.position.set(-0.13, 0.8, 0); legR.position.set(0.13, 0.8, 0);
+  const lm = part(0.18, 0.8, 0.2, 0x2b3142); lm.position.y = -0.4; legL.add(lm);
+  const rm = part(0.18, 0.8, 0.2, 0x2b3142); rm.position.y = -0.4; legR.add(rm);
+  body.add(legL, legR);
+  const torso = part(0.5, 0.7, 0.3, shirt); torso.position.set(0, 1.15, 0); body.add(torso);
+  const armL = new THREE.Group(), armR = new THREE.Group();
+  armL.position.set(-0.33, 1.45, 0); armR.position.set(0.33, 1.45, 0);
+  const am = part(0.14, 0.65, 0.16, shirt); am.position.y = -0.32;
+  armL.add(am); armR.add(am.clone());
+  body.add(armL, armR);
+  const head = new THREE.Group(); head.position.set(0, 1.65, 0); body.add(head);
+  const face = part(0.36, 0.38, 0.36, 0xe0b08c); face.position.y = 0.19; head.add(face);
+  const hair = part(0.38, 0.12, 0.38, hairColor); hair.position.y = 0.38; head.add(hair);
+  root.userData.rig = { body, legL, legR, armL, armR, head };
+  return root;
+}
+
+const crew = CREW.map((c) => {
+  const group = makeHuman(c.color, c.hair);
+  scene.add(group);
+  const tag = document.createElement('div');
+  tag.className = 'tag';
+  tag.textContent = c.name;
+  tag.style.color = '#' + c.color.toString(16).padStart(6, '0');
+  $('overlay').append(tag);
+  return {
+    ...c, group, rig: group.userData.rig, tag, bubble: null, bubbleUntil: 0,
+    x: c.seat[0], z: c.seat[1], yaw: Math.PI, phase: Math.random() * 6,
+    state: 'idle', goal: 'idle', timer: 0, path: [], onArrive: null,
+    hunger: 20, energy: 90, routine: 0, task: null, talking: false, history: []
+  };
+});
+const crewById = (id) => crew.find((e) => e.id === id);
+
+const player = { x: 0, z: 8, yaw: 0, pitch: -0.08 };
+
+/* ============================================================
+   CLOCK & SIMULATION STATE
+   ============================================================ */
+let gm = 8 * 60 + 40;   // game minutes since the start of day 1
+let speed = 1;
+let tasks = [];
+let nextTaskId = 1;
+let tasksDone = 0;
+const hourOf = () => (gm % DAY) / 60;
+const inHours = () => { const h = hourOf(); return h >= OPEN && h < CLOSE; };
+const clockText = () => { const m = Math.floor(gm % DAY); return `${pad(Math.floor(m / 60))}:${pad(m % 60)}`; };
+const dayNumber = () => Math.floor(gm / DAY) + 1;
+const inOffice = (x, z) => x > OFFICE.minX && x < OFFICE.maxX && z > OFFICE.minZ && z < OFFICE.maxZ;
+const dist = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+
+/* ============================================================
+   DAY / NIGHT
+   ============================================================ */
+const NIGHT = new THREE.Color(0x0a1024), DAYC = new THREE.Color(0x9fd0ff), DUSK = new THREE.Color(0xf4a46a);
+const skyColor = new THREE.Color();
+scene.background = skyColor;
+function updateLighting() {
+  const h = hourOf();
+  const el = Math.sin(((h - 6) / 12) * Math.PI);          // > 0 between 06:00 and 18:00
+  const dayF = clamp(el * 2.2, 0, 1);
+  const dusk = clamp(1 - Math.abs(el) * 4, 0, 1);
+  skyColor.copy(NIGHT).lerp(DAYC, dayF).lerp(DUSK, dusk * 0.6);
+  scene.fog.color.copy(skyColor);
+  sun.intensity = 0.15 + 1.1 * dayF;
+  hemi.intensity = 0.25 + 0.55 * dayF;
+  officeLight.intensity = 6 * (1 - clamp(dayF * 1.5, 0, 1));
+  const ang = ((h - 6) / 12) * Math.PI;
+  sun.position.set(player.x - Math.cos(ang) * 50, 6 + Math.max(Math.sin(ang), 0.15) * 55, player.z + 30);
+  sun.target.position.set(player.x, 0, player.z);
+  sun.target.updateMatrixWorld();
+}
+
+/* ============================================================
+   MOVEMENT & COLLISION
+   ============================================================ */
+function resolve(x, z, r = 0.35) {
+  for (const c of colliders) {
+    const cx = clamp(x, c.minX, c.maxX), cz = clamp(z, c.minZ, c.maxZ);
+    const dx = x - cx, dz = z - cz, d2 = dx * dx + dz * dz;
+    if (d2 >= r * r) continue;
+    if (d2 > 1e-6) {
+      const d = Math.sqrt(d2), push = (r - d) / d;
+      x += dx * push; z += dz * push;
+    } else {
+      const left = x - c.minX, right = c.maxX - x, back = z - c.minZ, front = c.maxZ - z;
+      const m = Math.min(left, right, back, front);
+      if (m === left) x = c.minX - r; else if (m === right) x = c.maxX + r;
+      else if (m === back) z = c.minZ - r; else z = c.maxZ + r;
+    }
+  }
+  return [clamp(x, -140, 140), clamp(z, -140, 140)];
+}
+
+function route(e, [tx, tz]) {
+  const pts = [];
+  const fromIn = inOffice(e.x, e.z), toIn = inOffice(tx, tz);
+  if (fromIn && !toIn) pts.push([0, -2.8], [0, -1.4]);   // out through the door
+  else if (!fromIn && toIn) pts.push([0, -1.4], [0, -2.8]); // in through the door
+  pts.push([tx, tz]);
+  return pts;
+}
+
+/* ============================================================
+   EMPLOYEE BEHAVIOUR (lightweight simulation, no model calls)
+   ============================================================ */
+function applyArrive(e, opts) {
+  e.state = opts.state;
+  e.goal = opts.state;
+  e.timer = opts.timer;
+  if (opts.yaw !== undefined) e.yaw = opts.yaw;
+}
+function goTo(e, [tx, tz], opts) {
+  if (dist(e.x, e.z, tx, tz) < 0.15) { applyArrive(e, opts); return; }
+  e.path = route(e, [tx, tz]);
+  e.state = 'walk';
+  e.goal = opts.state;
+  e.onArrive = (x) => applyArrive(x, opts);
+}
+function wander(e) {
+  const [tx, tz] = TOWN_SPOTS[Math.floor(Math.random() * TOWN_SPOTS.length)];
+  e.path = route(e, [tx, tz]);
+  e.state = 'walk'; e.goal = 'town';
+  e.onArrive = (x) => applyArrive(x, { state: 'idle', timer: 12 + Math.random() * 18 });
+}
+function workDay(e) {
+  if (e.energy < 22) return goTo(e, SOFA_SEAT, { state: 'rest', timer: 30, yaw: SOFA_YAW });
+  if (e.hunger > 65) return goTo(e, EAT_SEAT, { state: 'eat', timer: 25, yaw: EAT_YAW });
+  if (!e.task) {
+    const q = tasks.find((t) => t.assignee === e.id && t.status === 'queued');
+    if (q) { e.task = q; q.status = 'active'; toastSafe(`${e.name} started: ${q.name}`); }
+  }
+  return goTo(e, e.seat, { state: 'work', timer: e.task ? 120 : 60, yaw: Math.PI });
+}
+function think(e) {
+  const h = hourOf();
+  if (h >= OPEN && h < CLOSE) return workDay(e);
+  if (h < OPEN && inOffice(e.x, e.z)) return goTo(e, e.seat, { state: 'idle', timer: 5, yaw: Math.PI });
+  return wander(e);   // after hours (or before opening while outside): walk around town
+}
+function simulate(e, simMin, dt) {
+  // needs
+  e.hunger = clamp(e.hunger + 0.22 * simMin, 0, 100);
+  if (e.state === 'eat') e.hunger = clamp(e.hunger - 4.2 * simMin, 0, 100);
+  if (e.state === 'work') e.energy = clamp(e.energy - 0.25 * simMin, 0, 100);
+  else if (e.state === 'rest') e.energy = clamp(e.energy + 1.0 * simMin, 0, 100);
+  else e.energy = clamp(e.energy - 0.03 * simMin, 0, 100);
+  // work output
+  if (e.state === 'work') {
+    if (e.task) {
+      e.task.left -= simMin;
+      if (e.task.left <= 0) {
+        e.task.status = 'done'; e.task.left = 0; tasksDone++;
+        toastSafe(`${e.name} finished: ${e.task.name}`);
+        e.task = null; e.timer = 0;
+      }
+    } else e.routine += simMin;
+  }
+  // timers only tick in simulated time, and not while walking or talking with the owner
+  if (e.state !== 'walk' && !e.talking) {
+    e.timer -= simMin;
+    if (e.timer <= 0) { e.timer = 0; think(e); }
+  }
+}
+function stepWalk(e, dist_) {
+  const t = e.path[0];
+  if (!t) return;
+  const dx = t[0] - e.x, dz = t[1] - e.z, d = Math.hypot(dx, dz);
+  if (d <= dist_) {
+    e.x = t[0]; e.z = t[1];
+    e.path.shift();
+    if (!e.path.length) {
+      const cb = e.onArrive; e.onArrive = null;
+      e.state = 'idle';
+      if (cb) cb(e);
+    }
+  } else {
+    e.x += (dx / d) * dist_; e.z += (dz / d) * dist_;
+    e.yaw = Math.atan2(dx, dz);
+  }
+}
+function animate(e, t) {
+  const r = e.rig;
+  const seated = e.state === 'work' || e.state === 'eat' || e.state === 'rest';
+  const sw = e.state === 'walk' ? Math.sin(t * 7 + e.phase) * 0.7 : 0;
+  r.legL.rotation.x = seated ? -Math.PI / 2 : sw;
+  r.legR.rotation.x = seated ? -Math.PI / 2 : -sw;
+  const typing = e.state === 'work';
+  r.armL.rotation.x = seated ? (typing ? -1.1 : 0) : -sw * 0.8;
+  r.armR.rotation.x = seated ? (typing ? -1.1 : 0) : sw * 0.8;
+  r.body.position.y = seated ? -0.35 : (e.state === 'idle' ? Math.sin(t * 2 + e.phase) * 0.012 : 0);
+  r.head.rotation.y = e.talking ? Math.sin(t * 3) * 0.2 : Math.sin(t * 0.7 + e.phase) * 0.18;
+}
+function updateCrew(dt, simMin, t) {
+  const mul = speed > 0 ? Math.min(speed, 3) : 0;
+  for (const e of crew) {
+    if (e.talking) e.yaw = Math.atan2(player.x - e.x, player.z - e.z);
+    if (simMin > 0) simulate(e, simMin, dt);
+    if (e.state === 'walk') stepWalk(e, WALK * mul * dt);
+    e.group.position.set(e.x, 0, e.z);
+    e.group.rotation.y = e.yaw;
+    animate(e, t);
+  }
+}
+
+/* ============================================================
+   HUMAN-READABLE STATUS (used in the UI and in model prompts)
+   ============================================================ */
+function describe(e) {
+  if (e.talking) return 'in conversation with the owner';
+  switch (e.state) {
+    case 'walk':
+      if (e.goal === 'eat') return 'walking to the break table';
+      if (e.goal === 'rest') return 'walking to the sofa to rest';
+      if (e.goal === 'town') return 'walking through town';
+      return 'walking back to their desk';
+    case 'work': return e.task ? `working on "${e.task.name}"` : 'doing routine work at the desk';
+    case 'eat': return 'eating lunch at the break table';
+    case 'rest': return 'resting on the sofa';
+    case 'talk': return 'in conversation with the owner';
+    default: return inOffice(e.x, e.z) ? (inHours() ? 'taking a short break' : 'off the clock in the office') : 'out in town';
+  }
+}
+const levelWord = (v, invert) => { const x = invert ? 100 - v : v; return x > 66 ? 'high' : x > 33 ? 'moderate' : 'low'; };
+
+/* ============================================================
+   INTERACTION
+   ============================================================ */
+let currentTarget = null;
+function findTarget() {
+  let best = null, bestD = 1e9;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const consider = (x, z, maxD, item) => {
+    const dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz);
+    if (d > maxD) return;
+    const facing = (dx * fx + dz * fz) / Math.max(d, 1e-4);
+    if (facing < 0.35 && d > 1.2) return;
+    if (d < bestD) { bestD = d; best = item; }
+  };
+  for (const e of crew) consider(e.x, e.z, 2.8, { type: 'talk', e, label: `Talk to ${e.name}` });
+  for (const c of computers) consider(c.x, c.z, 2.2, { type: 'pc', label: `Use ${c.label}` });
+  return best;
+}
+function updatePrompt() {
+  currentTarget = locked() ? null : findTarget();
+  const p = $('prompt');
+  if (currentTarget) {
+    p.hidden = false;
+    p.innerHTML = `<kbd>E</kbd>${currentTarget.label}`;
+  } else p.hidden = true;
+  $('touchE').hidden = !currentTarget || !isTouch;
+}
+function useCurrent() {
+  if (locked() || !currentTarget) return;
+  if (currentTarget.type === 'talk') openDialogue(currentTarget.e);
+  else openDesktop();
+}
+const locked = () => !!talkingTo || !$('desktop').hidden;
+const isTouch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+
+const keys = {};
+const isTyping = (e) => e.target && /^(TEXTAREA|INPUT|SELECT)$/.test(e.target.tagName);
+addEventListener('keydown', (e) => {
+  if (isTyping(e)) return;
+  keys[e.code] = true;
+  if (e.code === 'KeyE') useCurrent();
+  if (e.code === 'Escape') closeAll();
+  if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+const touch = { joy: null, look: null, ix: 0, iy: 0 };
+const joyBase = $('joyBase'), joyKnob = $('joyKnob');
+addEventListener('pointerdown', (e) => {
+  if (e.target.closest('button,select,textarea,input,.panel,.top,#prompt')) return;
+  if (locked()) return;
+  if (e.pointerType === 'touch' && e.clientX < innerWidth * 0.45) {
+    touch.joy = { id: e.pointerId, ox: e.clientX, oy: e.clientY };
+    joyBase.hidden = false;
+    joyBase.style.left = (e.clientX - 60) + 'px';
+    joyBase.style.top = (e.clientY - 60) + 'px';
+  } else {
+    touch.look = { id: e.pointerId, lx: e.clientX, ly: e.clientY };
+  }
+});
+addEventListener('pointermove', (e) => {
+  if (touch.joy && e.pointerId === touch.joy.id) {
+    let dx = e.clientX - touch.joy.ox, dy = e.clientY - touch.joy.oy;
+    const L = Math.hypot(dx, dy), R = 60, k = L > R ? R / L : 1;
+    dx *= k; dy *= k;
+    touch.ix = dx / R; touch.iy = -dy / R;
+    joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  }
+  if (touch.look && e.pointerId === touch.look.id) {
+    const dx = e.clientX - touch.look.lx, dy = e.clientY - touch.look.ly;
+    touch.look.lx = e.clientX; touch.look.ly = e.clientY;
+    player.yaw -= dx * 0.005;
+    player.pitch = clamp(player.pitch - dy * 0.004, -1.2, 1.2);
+  }
+});
+function endPointer(e) {
+  if (touch.joy && e.pointerId === touch.joy.id) {
+    touch.joy = null; touch.ix = 0; touch.iy = 0;
+    joyBase.hidden = true; joyKnob.style.transform = '';
+  }
+  if (touch.look && e.pointerId === touch.look.id) touch.look = null;
+}
+addEventListener('pointerup', endPointer);
+addEventListener('pointercancel', endPointer);
+$('touchE').addEventListener('click', useCurrent);
+$('prompt').addEventListener('click', useCurrent);
+
+function updatePlayer(dt) {
+  if (locked()) return;
+  let ix = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + touch.ix;
+  let iy = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + touch.iy;
+  const len = Math.hypot(ix, iy);
+  if (len > 1) { ix /= len; iy /= len; }
+  if (ix === 0 && iy === 0) return;
+  const sp = 4.2 * dt;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw);
+  const [nx, nz] = resolve(player.x + (fx * iy + rx * ix) * sp, player.z + (fz * iy + rz * ix) * sp, 0.35);
+  player.x = nx; player.z = nz;
+}
+
+/* ============================================================
+   OFFICE COMPUTER (desktop app)
+   ============================================================ */
+function openDesktop() {
+  $('desktop').hidden = false;
+  renderDesktop();
+}
+function closeDesktop() { $('desktop').hidden = true; }
+
+function renderDesktop() {
+  const crewBox = $('dtCrew');
+  crewBox.innerHTML = '';
+  for (const e of crew) {
+    const row = document.createElement('div');
+    row.className = 'row-card';
+    row.innerHTML = `<div class="top-line"><b style="color:#${e.color.toString(16).padStart(6, '0')}"></b><span></span></div>
+      <div class="bar"><i style="width:${Math.round(100 - e.hunger)}%"></i></div>
+      <div class="sub">Fed ${Math.round(100 - e.hunger)}%</div>
+      <div class="bar energy"><i style="width:${Math.round(e.energy)}%"></i></div>
+      <div class="sub">Energy ${Math.round(e.energy)}% · routine work ${Math.floor(e.routine)} min</div>`;
+    row.querySelector('b').textContent = e.name;
+    row.querySelector('span').textContent = describe(e);
+    crewBox.append(row);
+  }
+  const list = $('dtTasks');
+  list.innerHTML = '';
+  if (!tasks.length) {
+    const none = document.createElement('div');
+    none.className = 'sub';
+    none.textContent = 'No tasks yet. Queue one above; the assigned employee picks it up at their desk.';
+    list.append(none);
+  }
+  for (const t of [...tasks].reverse()) {
+    const who = crewById(t.assignee)?.name || 'Unknown';
+    const item = document.createElement('div');
+    item.className = `task ${t.status}`;
+    const status = t.status === 'done' ? 'done' : t.status === 'active' ? `${Math.ceil(t.left)} min left` : 'waiting for the worker to reach a desk';
+    item.textContent = `${t.name} — ${who} — ${status}`;
+    list.append(item);
+  }
+}
+
+function assignTask() {
+  const worker = crewById($('taskWorker').value);
+  const type = TASK_TYPES.find((t) => t.id === $('taskType').value);
+  if (!worker || !type) return;
+  tasks.push({ id: nextTaskId++, name: type.name, assignee: worker.id, minutes: type.min, left: type.min, status: 'queued' });
+  toastSafe(`Queued for ${worker.name}: ${type.name}`);
+  renderDesktop();
+  save();
+}
+
+/* ============================================================
+   DIALOGUE & LOCAL AI (HIVE v7 engine pattern, one model for all personas)
+   ============================================================ */
+let engine = null;
+let busy = false;
+let talkingTo = null;
+
+function setAI(kind, text) {
+  $('aiStatus').className = 'chip ai-' + kind;
+  $('aiText').textContent = text;
+  $('aiBtn').disabled = kind === 'load' || kind === 'ok';
+  if (kind === 'ok') $('aiBtn').textContent = 'Local AI ready';
+}
+async function loadAI() {
+  if (!navigator.gpu) {
+    setAI('err', 'WebGPU unavailable here');
+    toastSafe('This browser has no WebGPU, so the local model cannot run. Use a recent Chrome or Edge on a device with WebGPU.', true);
+    return;
+  }
+  setAI('load', 'Loading model…');
+  $('aiBtn').disabled = true;
+  try {
+    engine = await CreateMLCEngine(MODEL_ID, {
+      initProgressCallback: (p) => setAI('load', `Loading model ${Math.round((p.progress || 0) * 100)}%`)
+    });
+    setAI('ok', 'Local AI ready');
+  } catch (err) {
+    engine = null;
+    setAI('err', 'Model failed to load');
+    $('aiBtn').disabled = false;
+    toastSafe('Model failed to load: ' + (err?.message || err), true);
+  }
+}
+$('aiBtn').addEventListener('click', loadAI);
+
+function systemPrompt(e) {
+  const others = crew.filter((o) => o !== e).map((o) => `${o.name} (${describe(o)})`).join('; ');
+  return [
+    `You are ${e.name}, one of three AI employees in a small office in a European-style town.`,
+    `Your role: ${e.role}. ${e.prompt}`,
+    `Personal life: you enjoy ${e.likes}. Mention these only when it fits naturally.`,
+    `Right now it is ${clockText()} on day ${dayNumber()}, and you are ${describe(e)}.`,
+    `Your hunger is ${levelWord(e.hunger, false)} and your energy is ${levelWord(e.energy, false)}.`,
+    `Your current task: ${e.task ? e.task.name : 'none, routine work'}.`,
+    `Colleagues: ${others}.`,
+    'WHO IS WHO: the person talking to you is the human owner and manager of the business. Speak only as yourself. Never write lines for the owner or for colleagues.',
+    'Do not claim to have finished actions or tasks you have not finished.',
+    'Reply in one to three short, natural sentences. Use the same language the owner uses.'
+  ].join('\n');
+}
+function cleanReply(text, e) {
+  let out = text.trim().replace(new RegExp('^' + e.name + '\\s*:\\s*', 'i'), '');
+  const cut = out.search(/\n\s*(owner|you|user)\s*:/i);
+  if (cut > 0) out = out.slice(0, cut);
+  return out.trim().slice(0, 600);
+}
+
+function appendLog(who, text) {
+  const p = document.createElement('p');
+  const b = document.createElement('b');
+  b.textContent = who + ': ';
+  const span = document.createElement('span');
+  span.textContent = text;
+  p.append(b, span);
+  $('dlgLog').append(p);
+  $('dlgLog').scrollTop = $('dlgLog').scrollHeight;
+  return span;
+}
+function say(e, text, ms = 8000) {
+  if (!e.bubble) {
+    e.bubble = document.createElement('div');
+    e.bubble.className = 'bubble';
+    $('overlay').append(e.bubble);
+  }
+  e.bubble.textContent = text.length > 160 ? text.slice(0, 157) + '…' : text;
+  e.bubble.hidden = false;
+  e.bubbleUntil = performance.now() + ms;
+}
+
+function openDialogue(e) {
+  if (talkingTo) return;
+  talkingTo = e;
+  e.talking = true;
+  e.path = []; e.onArrive = null;
+  e.state = 'talk'; e.timer = 0;
+  $('dlgName').textContent = `${e.name} — ${e.role}`;
+  $('dlgLog').innerHTML = '';
+  for (const m of e.history) appendLog(m.role === 'user' ? 'You' : e.name, m.content);
+  $('dialogue').hidden = false;
+  $('dlgState').textContent = describe(e);
+  $('dlgNote').textContent = engine ? 'Replies come from the local model on this device.' : 'The local AI is not loaded yet. Press "Load local AI" at the top to chat. Nothing is generated until it is ready.';
+  setTimeout(() => $('chatInput').focus(), 60);
+}
+function closeDialogue() {
+  if (!talkingTo) return;
+  const e = talkingTo;
+  talkingTo = null;
+  e.talking = false;
+  e.state = 'idle'; e.timer = 0;
+  $('dialogue').hidden = true;
+}
+function closeAll() { closeDialogue(); closeDesktop(); }
+
+async function sendChat() {
+  const input = $('chatInput');
+  const text = input.value.trim();
+  if (!text || !talkingTo || busy) return;
+  const e = talkingTo;
+  input.value = '';
+  appendLog('You', text);
+  if (!engine) {
+    appendLog('System', 'The local AI model is not loaded, so nothing was generated. Press "Load local AI" in the top bar.');
+    return;
+  }
+  busy = true;
+  $('sendBtn').disabled = true;
+  e.history.push({ role: 'user', content: text });
+  e.history = e.history.slice(-10);
+  say(e, '…', 60000);
+  const line = appendLog(e.name, '');
+  let out = '';
+  try {
+    const stream = await engine.chat.completions.create({
+      messages: [{ role: 'system', content: systemPrompt(e) }, ...e.history.map((m) => ({ role: m.role, content: m.content }))],
+      stream: true,
+      temperature: 0.7,
+      max_tokens: 160
+    });
+    for await (const chunk of stream) {
+      out += chunk.choices?.[0]?.delta?.content || '';
+      line.textContent = out;
+      $('dlgLog').scrollTop = $('dlgLog').scrollHeight;
+    }
+    out = cleanReply(out, e) || '…';
+    e.history.push({ role: 'assistant', content: out });
+    e.history = e.history.slice(-10);
+    line.textContent = out;
+    say(e, out);
+    save();
+  } catch (err) {
+    e.history.pop();
+    line.textContent = '(generation failed: ' + (err?.message || err) + ')';
+    e.bubble && (e.bubble.hidden = true);
+  }
+  busy = false;
+  $('sendBtn').disabled = false;
+  $('chatInput').focus();
+}
+$('sendBtn').addEventListener('click', sendChat);
+$('chatInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); sendChat(); }
+});
+$('dlgClose').addEventListener('click', closeDialogue);
+$('dtClose').addEventListener('click', closeDesktop);
+$('assignBtn').addEventListener('click', assignTask);
+
+/* ============================================================
+   UI: HUD, SPEED, TOASTS
+   ============================================================ */
+for (const w of crew) {
+  const o = document.createElement('option');
+  o.value = w.id; o.textContent = w.name;
+  $('taskWorker').append(o);
+}
+for (const t of TASK_TYPES) {
+  const o = document.createElement('option');
+  o.value = t.id; o.textContent = `${t.name} (${t.min} min)`;
+  $('taskType').append(o);
+}
+for (const b of $('speed').querySelectorAll('button')) {
+  b.addEventListener('click', () => {
+    speed = Number(b.dataset.speed);
+    for (const x of $('speed').querySelectorAll('button')) x.setAttribute('aria-pressed', String(x === b));
+  });
+}
+function toastSafe(message, err = false) {
+  const d = document.createElement('div');
+  d.className = 'toast' + (err ? ' err' : '');
+  d.textContent = message;
+  $('toasts').append(d);
+  setTimeout(() => d.remove(), 4200);
+}
+addEventListener('error', (e) => toastSafe('Something went wrong: ' + (e.message || 'error'), true));
+
+function updateHud() {
+  $('clock').textContent = clockText();
+  $('dayChip').textContent = `Day ${dayNumber()}${inHours() ? ' · open' : ' · closed'}`;
+  const queued = tasks.filter((t) => t.status === 'queued').length;
+  $('stats').textContent = `Tasks done ${tasksDone} · queued ${queued}`;
+}
+
+/* ============================================================
+   SAVE / LOAD (per-browser; time while closed is approximated)
+   ============================================================ */
+function save() {
+  try {
+    localStorage.setItem(SAVE_KEY, JSON.stringify({
+      v: 1, savedAt: Date.now(), gm, tasks, nextTaskId, tasksDone,
+      crew: crew.map((e) => ({
+        id: e.id, x: e.x, z: e.z, yaw: e.yaw, hunger: e.hunger, energy: e.energy,
+        routine: e.routine, taskId: e.task ? e.task.id : null, history: e.history
+      }))
+    }));
+  } catch (err) { /* storage unavailable: keep playing without saving */ }
+}
+function load() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (err) { s = null; }
+  if (!s || s.v !== 1) return;
+  const elapsedMin = clamp((Date.now() - s.savedAt) / 60000, 0, 8 * 60);
+  gm = s.gm + elapsedMin;                       // the clock keeps running while the tab was closed
+  tasks = s.tasks || [];
+  nextTaskId = s.nextTaskId || 1;
+  tasksDone = s.tasksDone || 0;
+  for (const saved of s.crew || []) {
+    const e = crewById(saved.id);
+    if (!e) continue;
+    e.x = saved.x; e.z = saved.z; e.yaw = saved.yaw;
+    e.hunger = clamp(saved.hunger + 0.22 * elapsedMin, 0, 100);     // approximate needs while away
+    e.energy = clamp(saved.energy - 0.03 * elapsedMin, 0, 100);
+    e.routine = saved.routine || 0;
+    e.history = saved.history || [];
+    e.task = saved.taskId ? tasks.find((t) => t.id === saved.taskId && t.status === 'active') || null : null;
+    e.state = 'idle'; e.timer = 0; e.path = [];
+  }
+  toastSafe(elapsedMin > 1 ? `Welcome back. About ${Math.round(elapsedMin)} minutes passed while you were away: needs were updated, tasks did not progress.` : 'Progress loaded.');
+}
+
+/* ============================================================
+   MAIN LOOP
+   ============================================================ */
+function resize() {
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+const screenPos = new THREE.Vector3();
+function placeEl(el, x, y, z) {
+  screenPos.set(x, y, z).project(camera);
+  if (screenPos.z > 1 || screenPos.z < -1) { el.style.display = 'none'; return; }
+  el.style.display = '';
+  el.style.left = ((screenPos.x + 1) / 2 * innerWidth) + 'px';
+  el.style.top = ((1 - screenPos.y) / 2 * innerHeight) + 'px';
+}
+
+let last = performance.now();
+let elapsed = 0;
+let uiTick = 0;
+function frame(now) {
+  const dt = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  elapsed += dt;
+  const simMin = speed > 0 ? dt * speed : 0;
+  gm += simMin;
+
+  updatePlayer(dt);
+  roof.visible = !inOffice(player.x, player.z);
+  plantTop.rotation.y += dt * 0.2;
+  updateCrew(dt, simMin, elapsed);
+  updateLighting();
+
+  camera.position.set(player.x, 1.6, player.z);
+  camera.rotation.set(player.pitch, player.yaw, 0, 'YXZ');
+  renderer.render(scene, camera);
+
+  for (const e of crew) {
+    placeEl(e.tag, e.x, 2.3, e.z);
+    if (e.bubble) {
+      if (performance.now() > e.bubbleUntil) e.bubble.hidden = true;
+      else placeEl(e.bubble, e.x, 2.75, e.z);
+    }
+  }
+  updatePrompt();
+  uiTick += dt;
+  if (uiTick > 0.5) {
+    uiTick = 0;
+    updateHud();
+    if (!$('desktop').hidden) renderDesktop();
+  }
+  requestAnimationFrame(frame);
+}
+
+load();
+setInterval(save, 5000);
+addEventListener('pagehide', save);
+updateHud();
+setAI('idle', 'Local AI not loaded');
+setTimeout(() => { $('hint').style.opacity = '0'; $('hint').style.transition = 'opacity 1s'; }, 16000);
+requestAnimationFrame(frame);
+</script>
+
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
